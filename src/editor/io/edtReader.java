@@ -1,10 +1,8 @@
 package editor.io;
 
-import editor.model.Celda;
-import editor.model.DocumentoEdt;
-import editor.model.Parrafo;
-import editor.model.Run;
-import editor.model.TablaEdt;
+import model.DocumentoEdt;
+import model.Parrafo;
+import model.Run;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -30,19 +28,19 @@ import java.util.zip.Inflater;
 
 public class edtReader {
 
-    public DocumentoEdt leer(File archivo) throws EdtException, IOException {
+    public DocumentoEdt leer(File archivo) throws EdtExcepcion, IOException {
         if (archivo == null) {
             throw new ArchivoNoEncontradoException("null");
         }
         return leer(archivo.toPath());
     }
 
-    public DocumentoEdt leer(Path ruta) throws EdtException, IOException {
+    public DocumentoEdt leer(Path ruta) throws EdtExcepcion, IOException {
         byte[] datos = cargarBytesArchivo(ruta);
         return leer(datos);
     }
 
-    public DocumentoEdt leer(byte[] datos) throws EdtException {
+    public DocumentoEdt leer(byte[] datos) throws EdtExcepcion {
         if (datos == null) {
             throw new CampoInvalidoException("El arreglo de bytes no puede ser nulo.");
         }
@@ -57,19 +55,19 @@ public class edtReader {
         return deserializarDocumento(datos, cabecera, false, null);
     }
 
-    public ResultadoRecuperacion recuperarParcial(File archivo) throws EdtException, IOException {
+    public ResultadoRecuperacion recuperarParcial(File archivo) throws EdtExcepcion, IOException {
         if (archivo == null) {
             throw new ArchivoNoEncontradoException("null");
         }
         return recuperarParcial(archivo.toPath());
     }
 
-    public ResultadoRecuperacion recuperarParcial(Path ruta) throws EdtException, IOException {
+    public ResultadoRecuperacion recuperarParcial(Path ruta) throws EdtExcepcion, IOException {
         byte[] datos = cargarBytesArchivo(ruta);
         return recuperarParcial(datos);
     }
 
-    public ResultadoRecuperacion recuperarParcial(byte[] datos) throws EdtException {
+    public ResultadoRecuperacion recuperarParcial(byte[] datos) throws EdtExcepcion {
         if (datos == null) {
             throw new CampoInvalidoException("El arreglo de bytes no puede ser nulo.");
         }
@@ -90,30 +88,30 @@ public class edtReader {
         return new ResultadoRecuperacion(doc, crcValido, textoOk[0], advertencias);
     }
 
-    public CabeceraEdt leerCabecera(File archivo) throws EdtException, IOException {
+    public CabeceraEdt leerCabecera(File archivo) throws EdtExcepcion, IOException {
         if (archivo == null) {
             throw new ArchivoNoEncontradoException("null");
         }
         return leerCabecera(archivo.toPath());
     }
 
-    public CabeceraEdt leerCabecera(Path ruta) throws EdtException, IOException {
+    public CabeceraEdt leerCabecera(Path ruta) throws EdtExcepcion, IOException {
         validarExistenciaYExtension(ruta);
 
         try (RandomAccessFile raf = new RandomAccessFile(ruta.toFile(), "r")) {
             long tamanoArchivo = raf.length();
 
-            if (tamanoArchivo < ConstantesEdt.MAGIC.length) {
+            if (tamanoArchivo < constantesEdt.MAGIC.length) {
                 throw new ArchivoTruncadoException(
                         "El archivo tiene solo " + tamanoArchivo + " bytes (faltan bytes del número mágico).");
             }
-            byte[] magic = new byte[ConstantesEdt.MAGIC.length];
+            byte[] magic = new byte[constantesEdt.MAGIC.length];
             raf.readFully(magic);
             validarMagic(magic);
 
-            if (tamanoArchivo < ConstantesEdt.TAMANO_CABECERA) {
+            if (tamanoArchivo < constantesEdt.TAMANO_CABECERA) {
                 throw new ArchivoTruncadoException(
-                        "Cabecera incompleta: se esperaban " + ConstantesEdt.TAMANO_CABECERA
+                        "Cabecera incompleta: se esperaban " + constantesEdt.TAMANO_CABECERA
                                 + " bytes, hay " + tamanoArchivo + ".");
             }
 
@@ -130,30 +128,30 @@ public class edtReader {
             short numSecciones = raf.readShort();
             validarNumeroSecciones(numSecciones);
 
-            long finIndice = ConstantesEdt.TAMANO_CABECERA
-                    + (long) numSecciones * ConstantesEdt.TAMANO_ENTRADA_INDICE;
-            long minimoNecesario = finIndice + ConstantesEdt.TAMANO_PIE;
+            long finIndice = constantesEdt.TAMANO_CABECERA
+                    + (long) numSecciones * constantesEdt.TAMANO_ENTRADA_INDICE;
+            long minimoNecesario = finIndice + constantesEdt.TAMANO_PIE;
             if (tamanoArchivo < minimoNecesario) {
                 throw new ArchivoTruncadoException(String.format(
                         "El archivo mide %d B, pero cabecera + índice (%d secciones) + pie requieren al menos %d B.",
                         tamanoArchivo, numSecciones, minimoNecesario));
             }
 
-            boolean comprimido = (banderas & ConstantesEdt.FLAG_COMPRIMIDO) != 0;
-            List<EntradaIndice> entradas = new ArrayList<>(numSecciones);
+            boolean comprimido = (banderas & constantesEdt.FLAG_COMPRIMIDO) != 0;
+            List<entradaIndice> entradas = new ArrayList<>(numSecciones);
             Set<Byte> tiposVistos = new HashSet<>();
             for (int i = 0; i < numSecciones; i++) {
                 byte tipo = raf.readByte();
                 long offset = raf.readLong();
                 int longAlmacenada = raf.readInt();
                 int longOriginal = raf.readInt();
-                EntradaIndice entrada = validarEntradaIndice(
+                entradaIndice entrada = validarEntradaIndice(
                         tipo, offset, longAlmacenada, longOriginal,
                         finIndice, tamanoArchivo, comprimido, tiposVistos);
                 entradas.add(entrada);
             }
 
-            raf.seek(tamanoArchivo - ConstantesEdt.TAMANO_PIE);
+            raf.seek(tamanoArchivo - constantesEdt.TAMANO_PIE);
             int crcAlmacenado = raf.readInt();
 
             return new CabeceraEdt(version, banderas, fechaCreacion, fechaModificacion,
@@ -165,14 +163,14 @@ public class edtReader {
         }
     }
 
-    public DocumentoEdt leerMetadatosRapido(Path ruta) throws EdtException, IOException {
+    public DocumentoEdt leerMetadatosRapido(Path ruta) throws EdtExcepcion, IOException {
         CabeceraEdt cabecera = leerCabecera(ruta);
         DocumentoEdt doc = new DocumentoEdt();
         doc.setFechaCreacion(cabecera.getFechaCreacion());
         doc.setFechaModificacion(cabecera.getFechaModificacion());
         doc.setComprimido(cabecera.isComprimido());
 
-        EntradaIndice entradaMeta = cabecera.buscarSeccion(ConstantesEdt.SECCION_METADATOS);
+        entradaIndice entradaMeta = cabecera.buscarSeccion(constantesEdt.SECCION_METADATOS);
         if (entradaMeta == null) {
             return doc;
         }
@@ -192,7 +190,7 @@ public class edtReader {
         }
     }
 
-    private void validarExistenciaYExtension(Path ruta) throws EdtException {
+    private void validarExistenciaYExtension(Path ruta) throws EdtExcepcion {
         if (ruta == null) {
             throw new ArchivoNoEncontradoException("null");
         }
@@ -201,12 +199,12 @@ public class edtReader {
         }
         Path nombrePath = ruta.getFileName();
         String nombre = nombrePath != null ? nombrePath.toString() : "";
-        if (!nombre.toLowerCase().endsWith(ConstantesEdt.EXTENSION)) {
-            throw new ExtensionInvalidaException(nombre);
+        if (!nombre.toLowerCase().endsWith(constantesEdt.EXTENSION)) {
+            throw new extensionValidaExcep(nombre);
         }
     }
 
-    private byte[] cargarBytesArchivo(Path ruta) throws EdtException, IOException {
+    private byte[] cargarBytesArchivo(Path ruta) throws EdtExcepcion, IOException {
         validarExistenciaYExtension(ruta);
         try {
             return Files.readAllBytes(ruta);
@@ -215,24 +213,24 @@ public class edtReader {
         }
     }
 
-    private CabeceraEdt parsearYValidarCabeceraEIndice(byte[] datos) throws EdtException {
+    private CabeceraEdt parsearYValidarCabeceraEIndice(byte[] datos) throws EdtExcepcion {
         long tamanoArchivo = datos.length;
 
-        if (tamanoArchivo < ConstantesEdt.MAGIC.length) {
+        if (tamanoArchivo < constantesEdt.MAGIC.length) {
             throw new ArchivoTruncadoException(
                     "El archivo tiene solo " + tamanoArchivo + " bytes (incompleto antes del número mágico).");
         }
-        byte[] magic = Arrays.copyOfRange(datos, 0, ConstantesEdt.MAGIC.length);
+        byte[] magic = Arrays.copyOfRange(datos, 0, constantesEdt.MAGIC.length);
         validarMagic(magic);
 
-        if (tamanoArchivo < ConstantesEdt.TAMANO_CABECERA) {
+        if (tamanoArchivo < constantesEdt.TAMANO_CABECERA) {
             throw new ArchivoTruncadoException(
-                    "Cabecera incompleta: se esperaban " + ConstantesEdt.TAMANO_CABECERA
+                    "Cabecera incompleta: se esperaban " + constantesEdt.TAMANO_CABECERA
                             + " bytes, hay " + tamanoArchivo + ".");
         }
 
         try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(datos))) {
-            dis.skipBytes(ConstantesEdt.MAGIC.length);
+            dis.skipBytes(constantesEdt.MAGIC.length);
 
             short version = dis.readShort();
             validarVersion(version);
@@ -247,30 +245,30 @@ public class edtReader {
             short numSecciones = dis.readShort();
             validarNumeroSecciones(numSecciones);
 
-            long finIndice = ConstantesEdt.TAMANO_CABECERA
-                    + (long) numSecciones * ConstantesEdt.TAMANO_ENTRADA_INDICE;
-            long minimoNecesario = finIndice + ConstantesEdt.TAMANO_PIE;
+            long finIndice = constantesEdt.TAMANO_CABECERA
+                    + (long) numSecciones * constantesEdt.TAMANO_ENTRADA_INDICE;
+            long minimoNecesario = finIndice + constantesEdt.TAMANO_PIE;
             if (tamanoArchivo < minimoNecesario) {
                 throw new ArchivoTruncadoException(String.format(
                         "El archivo mide %d B, pero cabecera + índice (%d secciones) + pie requieren al menos %d B.",
                         tamanoArchivo, numSecciones, minimoNecesario));
             }
 
-            boolean comprimido = (banderas & ConstantesEdt.FLAG_COMPRIMIDO) != 0;
-            List<EntradaIndice> entradas = new ArrayList<>(numSecciones);
+            boolean comprimido = (banderas & constantesEdt.FLAG_COMPRIMIDO) != 0;
+            List<entradaIndice> entradas = new ArrayList<>(numSecciones);
             Set<Byte> tiposVistos = new HashSet<>();
             for (int i = 0; i < numSecciones; i++) {
                 byte tipo = dis.readByte();
                 long offset = dis.readLong();
                 int longAlmacenada = dis.readInt();
                 int longOriginal = dis.readInt();
-                EntradaIndice entrada = validarEntradaIndice(
+                entradaIndice entrada = validarEntradaIndice(
                         tipo, offset, longAlmacenada, longOriginal,
                         finIndice, tamanoArchivo, comprimido, tiposVistos);
                 entradas.add(entrada);
             }
 
-            int inicioPie = datos.length - ConstantesEdt.TAMANO_PIE;
+            int inicioPie = datos.length - constantesEdt.TAMANO_PIE;
             int crcAlmacenado = ((datos[inicioPie] & 0xFF) << 24)
                     | ((datos[inicioPie + 1] & 0xFF) << 16)
                     | ((datos[inicioPie + 2] & 0xFF) << 8)
@@ -281,12 +279,12 @@ public class edtReader {
         } catch (EOFException e) {
             throw new ArchivoTruncadoException("Fin de archivo inesperado al leer cabecera o índice.", e);
         } catch (IOException e) {
-            throw new EdtException("Error de lectura en memoria.", e);
+            throw new EdtExcepcion("Error de lectura en memoria.", e);
         }
     }
 
     private void validarMagic(byte[] magic) throws FormatoInvalidoException {
-        if (!Arrays.equals(magic, ConstantesEdt.MAGIC)) {
+        if (!Arrays.equals(magic, constantesEdt.MAGIC)) {
             throw new FormatoInvalidoException(String.format(
                     "número mágico inválido [%02X %02X %02X %02X], se esperaba [45 44 54 00].",
                     magic[0] & 0xFF, magic[1] & 0xFF, magic[2] & 0xFF, magic[3] & 0xFF));
@@ -294,17 +292,17 @@ public class edtReader {
     }
 
     private void validarVersion(short version) throws VersionNoSoportadaException {
-        if (version != ConstantesEdt.VERSION_ACTUAL) {
+        if (version != constantesEdt.VERSION_ACTUAL) {
             throw new VersionNoSoportadaException(version);
         }
     }
 
     private void validarBanderasCabecera(byte banderas) throws CampoInvalidoException {
-        if ((banderas & ~ConstantesEdt.MASCARA_BANDERAS_CABECERA) != 0) {
+        if ((banderas & ~constantesEdt.MASCARA_BANDERAS_CABECERA) != 0) {
             throw new CampoInvalidoException(String.format(
                     "Banderas de cabecera con bits no definidos: 0x%02X", banderas & 0xFF));
         }
-        if ((banderas & ConstantesEdt.FLAG_CIFRADO) != 0) {
+        if ((banderas & constantesEdt.FLAG_CIFRADO) != 0) {
             throw new CampoInvalidoException(
                     "El archivo indica secciones cifradas (bit 1 activo), no soportado sin clave en esta versión.");
         }
@@ -317,109 +315,103 @@ public class edtReader {
     }
 
     private void validarNumeroSecciones(short numSecciones) throws CampoInvalidoException {
-        if (numSecciones < ConstantesEdt.MIN_SECCIONES || numSecciones > ConstantesEdt.MAX_SECCIONES) {
+        if (numSecciones < constantesEdt.MIN_SECCIONES || numSecciones > constantesEdt.MAX_SECCIONES) {
             throw new CampoInvalidoException(String.format(
                     "Número de secciones fuera de rango (%d..%d): %d",
-                    ConstantesEdt.MIN_SECCIONES, ConstantesEdt.MAX_SECCIONES, numSecciones));
+                    constantesEdt.MIN_SECCIONES, constantesEdt.MAX_SECCIONES, numSecciones));
         }
     }
 
-    private EntradaIndice validarEntradaIndice(
+    private entradaIndice validarEntradaIndice(
             byte tipo, long offset, int longAlmacenada, int longOriginal,
             long finIndice, long tamanoArchivo, boolean comprimido, Set<Byte> tiposVistos)
-            throws EdtException {
+            throws EdtExcepcion {
 
-        if (!ConstantesEdt.esTipoSeccionValido(tipo)) {
+        if (!constantesEdt.esTipoSeccionValido(tipo)) {
             throw new CampoInvalidoException("Tipo de sección desconocido en índice: " + (tipo & 0xFF));
         }
         if (!tiposVistos.add(tipo)) {
             throw new CampoInvalidoException("Tipo de sección duplicado en índice: "
-                    + ConstantesEdt.nombreSeccion(tipo));
+                    + constantesEdt.nombreSeccion(tipo));
         }
         if (longAlmacenada < 0) {
             throw new CampoInvalidoException("Longitud almacenada negativa en sección "
-                    + ConstantesEdt.nombreSeccion(tipo) + ": " + longAlmacenada);
+                    + constantesEdt.nombreSeccion(tipo) + ": " + longAlmacenada);
         }
-        if (longOriginal < 0 || longOriginal > ConstantesEdt.MAX_LONGITUD_ORIGINAL) {
+        if (longOriginal < 0 || longOriginal > constantesEdt.MAX_LONGITUD_ORIGINAL) {
             throw new CampoInvalidoException("Longitud original fuera de rango (0..64 MB) en sección "
-                    + ConstantesEdt.nombreSeccion(tipo) + ": " + longOriginal);
+                    + constantesEdt.nombreSeccion(tipo) + ": " + longOriginal);
         }
         if (!comprimido && longAlmacenada != longOriginal) {
             throw new CampoInvalidoException(String.format(
                     "Sin compresión, longitud almacenada (%d) debe igualar longitud original (%d) en sección %s.",
-                    longAlmacenada, longOriginal, ConstantesEdt.nombreSeccion(tipo)));
+                    longAlmacenada, longOriginal, constantesEdt.nombreSeccion(tipo)));
         }
         if (offset < finIndice) {
             throw new CampoInvalidoException(String.format(
                     "Offset de sección %s (%d) se solapa con la cabecera o el índice (fin=%d).",
-                    ConstantesEdt.nombreSeccion(tipo), offset, finIndice));
+                    constantesEdt.nombreSeccion(tipo), offset, finIndice));
         }
-        long limiteDatos = tamanoArchivo - ConstantesEdt.TAMANO_PIE;
+        long limiteDatos = tamanoArchivo - constantesEdt.TAMANO_PIE;
         if (offset > limiteDatos || (long) longAlmacenada > (limiteDatos - offset)) {
             throw new ArchivoTruncadoException(String.format(
                     "La sección %s (offset=%d, longitud=%d) excede el tamaño real del archivo (%d B).",
-                    ConstantesEdt.nombreSeccion(tipo), offset, longAlmacenada, tamanoArchivo));
+                    constantesEdt.nombreSeccion(tipo), offset, longAlmacenada, tamanoArchivo));
         }
 
-        return new EntradaIndice(tipo, offset, longAlmacenada, longOriginal);
+        return new entradaIndice(tipo, offset, longAlmacenada, longOriginal);
     }
 
     private int calcularCrc(byte[] datos) {
         CRC32 crc32 = new CRC32();
-        int longitudBloque = datos.length - ConstantesEdt.TAMANO_CABECERA - ConstantesEdt.TAMANO_PIE;
-        crc32.update(datos, ConstantesEdt.OFFSET_INDICE, longitudBloque);
+        int longitudBloque = datos.length - constantesEdt.TAMANO_CABECERA - constantesEdt.TAMANO_PIE;
+        crc32.update(datos, constantesEdt.OFFSET_INDICE, longitudBloque);
         return (int) crc32.getValue();
     }
 
     private DocumentoEdt deserializarDocumento(byte[] datos, CabeceraEdt cabecera,
                                                boolean modoParcial, List<String> advertencias)
-            throws EdtException {
+            throws EdtExcepcion {
         return deserializarDocumento(datos, cabecera, modoParcial, advertencias, new boolean[]{false});
     }
 
     private DocumentoEdt deserializarDocumento(byte[] datos, CabeceraEdt cabecera,
                                                boolean modoParcial, List<String> advertencias,
                                                boolean[] textoOk)
-            throws EdtException {
+            throws EdtExcepcion {
         DocumentoEdt doc = new DocumentoEdt();
         doc.setFechaCreacion(cabecera.getFechaCreacion());
         doc.setFechaModificacion(cabecera.getFechaModificacion());
         doc.setComprimido(cabecera.isComprimido());
 
-        Map<Byte, EntradaIndice> porTipo = new HashMap<>();
-        for (EntradaIndice e : cabecera.getIndice()) {
+        Map<Byte, entradaIndice> porTipo = new HashMap<>();
+        for (entradaIndice e : cabecera.getIndice()) {
             porTipo.put(e.getTipo(), e);
         }
 
-        EntradaIndice eMeta = porTipo.get(ConstantesEdt.SECCION_METADATOS);
+        entradaIndice eMeta = porTipo.get(constantesEdt.SECCION_METADATOS);
         if (eMeta != null) {
             procesarSeccion(datos, cabecera.isComprimido(), eMeta, modoParcial, advertencias,
                     raw -> deserializarMetadatos(raw, doc));
         }
 
-        EntradaIndice eTexto = porTipo.get(ConstantesEdt.SECCION_TEXTO);
+        entradaIndice eTexto = porTipo.get(constantesEdt.SECCION_TEXTO);
         if (eTexto != null) {
             boolean ok = procesarSeccion(datos, cabecera.isComprimido(), eTexto, modoParcial, advertencias,
                     raw -> deserializarTexto(raw, doc));
             textoOk[0] = ok;
         }
 
-        EntradaIndice eEstilos = porTipo.get(ConstantesEdt.SECCION_ESTILOS);
+        entradaIndice eEstilos = porTipo.get(constantesEdt.SECCION_ESTILOS);
         if (eEstilos != null) {
             procesarSeccion(datos, cabecera.isComprimido(), eEstilos, modoParcial, advertencias,
                     raw -> deserializarEstilos(raw, doc));
         }
 
-        EntradaIndice eParrafos = porTipo.get(ConstantesEdt.SECCION_PARRAFOS);
+        entradaIndice eParrafos = porTipo.get(constantesEdt.SECCION_PARRAFOS);
         if (eParrafos != null) {
             procesarSeccion(datos, cabecera.isComprimido(), eParrafos, modoParcial, advertencias,
                     raw -> deserializarParrafos(raw, doc));
-        }
-
-        EntradaIndice eTablas = porTipo.get(ConstantesEdt.SECCION_TABLAS);
-        if (eTablas != null) {
-            procesarSeccion(datos, cabecera.isComprimido(), eTablas, modoParcial, advertencias,
-                    raw -> deserializarTablas(raw, doc));
         }
 
         return doc;
@@ -427,12 +419,12 @@ public class edtReader {
 
     @FunctionalInterface
     private interface ConsumidorSeccion {
-        void aceptar(byte[] raw) throws EdtException;
+        void aceptar(byte[] raw) throws EdtExcepcion;
     }
 
-    private boolean procesarSeccion(byte[] datos, boolean comprimido, EntradaIndice entrada,
+    private boolean procesarSeccion(byte[] datos, boolean comprimido, entradaIndice entrada,
                                     boolean modoParcial, List<String> advertencias,
-                                    ConsumidorSeccion deserializador) throws EdtException {
+                                    ConsumidorSeccion deserializador) throws EdtExcepcion {
         try {
             int offset = (int) entrada.getOffset();
             int len = entrada.getLongitudAlmacenada();
@@ -442,7 +434,7 @@ public class edtReader {
                     : almacenados;
             deserializador.aceptar(raw);
             return true;
-        } catch (EdtException e) {
+        } catch (EdtExcepcion e) {
             if (!modoParcial) {
                 throw e;
             }
@@ -454,7 +446,7 @@ public class edtReader {
         }
     }
 
-    private void deserializarMetadatos(byte[] raw, DocumentoEdt doc) throws EdtException {
+    private void deserializarMetadatos(byte[] raw, DocumentoEdt doc) throws EdtExcepcion {
         try (ByteArrayInputStream bais = new ByteArrayInputStream(raw);
              DataInputStream dis = new DataInputStream(bais)) {
             String autor = leerStringUtf8(dis, bais);
@@ -464,11 +456,11 @@ public class edtReader {
         } catch (EOFException e) {
             throw new ArchivoTruncadoException("Sección de metadatos incompleta.", e);
         } catch (IOException e) {
-            throw new EdtException("Error al leer la sección de metadatos.", e);
+            throw new EdtExcepcion("Error al leer la sección de metadatos.", e);
         }
     }
 
-    private void deserializarTexto(byte[] raw, DocumentoEdt doc) throws EdtException {
+    private void deserializarTexto(byte[] raw, DocumentoEdt doc) throws EdtExcepcion {
         try (ByteArrayInputStream bais = new ByteArrayInputStream(raw);
              DataInputStream dis = new DataInputStream(bais)) {
             String texto = leerStringUtf8(dis, bais);
@@ -476,16 +468,16 @@ public class edtReader {
         } catch (EOFException e) {
             throw new ArchivoTruncadoException("Sección de texto incompleta.", e);
         } catch (IOException e) {
-            throw new EdtException("Error al leer la sección de texto.", e);
+            throw new EdtExcepcion("Error al leer la sección de texto.", e);
         }
     }
 
-    private void deserializarEstilos(byte[] raw, DocumentoEdt doc) throws EdtException {
+    private void deserializarEstilos(byte[] raw, DocumentoEdt doc) throws EdtExcepcion {
         int longitudTexto = doc.getTexto().length();
         try (ByteArrayInputStream bais = new ByteArrayInputStream(raw);
              DataInputStream dis = new DataInputStream(bais)) {
             int numRuns = dis.readInt();
-            validarCantidad(numRuns, ConstantesEdt.MIN_BYTES_RUN, bais.available(), "runs de estilos");
+            validarCantidad(numRuns, constantesEdt.MIN_BYTES_RUN, bais.available(), "runs de estilos");
             List<Run> runs = new ArrayList<>(numRuns);
             for (int i = 0; i < numRuns; i++) {
                 runs.add(leerRun(dis, bais, longitudTexto));
@@ -494,12 +486,12 @@ public class edtReader {
         } catch (EOFException e) {
             throw new ArchivoTruncadoException("Sección de estilos incompleta.", e);
         } catch (IOException e) {
-            throw new EdtException("Error al leer la sección de estilos.", e);
+            throw new EdtExcepcion("Error al leer la sección de estilos.", e);
         }
     }
 
     private Run leerRun(DataInputStream dis, ByteArrayInputStream bais, int longitudTexto)
-            throws EdtException, IOException {
+            throws EdtExcepcion, IOException {
         int inicio = dis.readInt();
         int longitud = dis.readInt();
         if (inicio < 0 || longitud < 0 || (long) inicio + longitud > longitudTexto) {
@@ -510,14 +502,14 @@ public class edtReader {
 
         String fuente = leerStringUtf8(dis, bais);
         short tamano = dis.readShort();
-        if (tamano < ConstantesEdt.MIN_TAMANO_FUENTE || tamano > ConstantesEdt.MAX_TAMANO_FUENTE) {
+        if (tamano < constantesEdt.MIN_TAMANO_FUENTE || tamano > constantesEdt.MAX_TAMANO_FUENTE) {
             throw new CampoInvalidoException(String.format(
                     "Tamaño de fuente fuera de rango (%d..%d): %d",
-                    ConstantesEdt.MIN_TAMANO_FUENTE, ConstantesEdt.MAX_TAMANO_FUENTE, tamano));
+                    constantesEdt.MIN_TAMANO_FUENTE, constantesEdt.MAX_TAMANO_FUENTE, tamano));
         }
 
         byte banderas = dis.readByte();
-        if ((banderas & ~ConstantesEdt.MASCARA_ESTILOS) != 0) {
+        if ((banderas & ~constantesEdt.MASCARA_ESTILOS) != 0) {
             throw new CampoInvalidoException(String.format(
                     "Banderas de estilo con bits no definidos: 0x%02X", banderas & 0xFF));
         }
@@ -529,15 +521,18 @@ public class edtReader {
         int resG = dis.readUnsignedByte();
         int resB = dis.readUnsignedByte();
 
-        return new Run(inicio, longitud, fuente, tamano, banderas, r, g, b, resR, resG, resB);
+        int color = (r << 16) | (g << 8) | b;
+        int resaltado = (resR << 16) | (resG << 8) | resB;
+
+        return new Run(inicio, longitud, fuente, tamano, banderas & 0xFF, color, resaltado);
     }
 
-    private void deserializarParrafos(byte[] raw, DocumentoEdt doc) throws EdtException {
+    private void deserializarParrafos(byte[] raw, DocumentoEdt doc) throws EdtExcepcion {
         int longitudTexto = doc.getTexto().length();
         try (ByteArrayInputStream bais = new ByteArrayInputStream(raw);
              DataInputStream dis = new DataInputStream(bais)) {
             int numParrafos = dis.readInt();
-            validarCantidad(numParrafos, ConstantesEdt.BYTES_PARRAFO, bais.available(), "párrafos");
+            validarCantidad(numParrafos, constantesEdt.BYTES_PARRAFO, bais.available(), "párrafos");
             List<Parrafo> parrafos = new ArrayList<>(numParrafos);
             for (int i = 0; i < numParrafos; i++) {
                 int inicio = dis.readInt();
@@ -546,8 +541,8 @@ public class edtReader {
                             "Inicio de párrafo fuera de rango (0..%d): %d", longitudTexto, inicio));
                 }
                 byte alineacion = dis.readByte();
-                if (alineacion < ConstantesEdt.ALINEACION_IZQUIERDA
-                        || alineacion > ConstantesEdt.ALINEACION_JUSTIFICADO) {
+                if (alineacion < constantesEdt.ALINEACION_IZQUIERDA
+                        || alineacion > constantesEdt.ALINEACION_JUSTIFICADO) {
                     throw new CampoInvalidoException("Alineación de párrafo inválida: " + alineacion);
                 }
                 float interlineado = dis.readFloat();
@@ -555,7 +550,7 @@ public class edtReader {
                     throw new CampoInvalidoException("Interlineado inválido: " + interlineado);
                 }
                 byte tipoLista = dis.readByte();
-                if (tipoLista < ConstantesEdt.LISTA_NINGUNA || tipoLista > ConstantesEdt.LISTA_NUMERADA) {
+                if (tipoLista < constantesEdt.LISTA_NINGUNA || tipoLista > constantesEdt.LISTA_NUMERADA) {
                     throw new CampoInvalidoException("Tipo de lista inválido: " + tipoLista);
                 }
                 parrafos.add(new Parrafo(inicio, alineacion, interlineado, tipoLista));
@@ -564,82 +559,7 @@ public class edtReader {
         } catch (EOFException e) {
             throw new ArchivoTruncadoException("Sección de párrafos incompleta.", e);
         } catch (IOException e) {
-            throw new EdtException("Error al leer la sección de párrafos.", e);
-        }
-    }
-
-    private void deserializarTablas(byte[] raw, DocumentoEdt doc) throws EdtException {
-        int longitudTexto = doc.getTexto().length();
-        try (ByteArrayInputStream bais = new ByteArrayInputStream(raw);
-             DataInputStream dis = new DataInputStream(bais)) {
-            short numTablas = dis.readShort();
-            validarCantidad(numTablas, ConstantesEdt.MIN_BYTES_TABLA, bais.available(), "tablas");
-            List<TablaEdt> tablas = new ArrayList<>(numTablas);
-            for (int t = 0; t < numTablas; t++) {
-                int posicion = dis.readInt();
-                if (posicion < 0 || posicion > longitudTexto) {
-                    throw new CampoInvalidoException(String.format(
-                            "Posición de tabla fuera de rango (0..%d): %d", longitudTexto, posicion));
-                }
-                short filas = dis.readShort();
-                if (filas < ConstantesEdt.MIN_FILAS || filas > ConstantesEdt.MAX_FILAS) {
-                    throw new CampoInvalidoException(String.format(
-                            "Número de filas de tabla fuera de rango (%d..%d): %d",
-                            ConstantesEdt.MIN_FILAS, ConstantesEdt.MAX_FILAS, filas));
-                }
-                short columnas = dis.readShort();
-                if (columnas < ConstantesEdt.MIN_COLUMNAS || columnas > ConstantesEdt.MAX_COLUMNAS) {
-                    throw new CampoInvalidoException(String.format(
-                            "Número de columnas de tabla fuera de rango (%d..%d): %d",
-                            ConstantesEdt.MIN_COLUMNAS, ConstantesEdt.MAX_COLUMNAS, columnas));
-                }
-
-                long minBytesTablaRestantes = (long) columnas * 2
-                        + (long) filas * columnas * ConstantesEdt.MIN_BYTES_CELDA;
-                if (minBytesTablaRestantes > bais.available()) {
-                    throw new ArchivoTruncadoException(String.format(
-                            "Datos insuficientes para tabla %dx%d (disponibles=%d B, mínimos=%d B).",
-                            filas, columnas, bais.available(), minBytesTablaRestantes));
-                }
-
-                short[] anchos = new short[columnas];
-                for (int c = 0; c < columnas; c++) {
-                    short ancho = dis.readShort();
-                    if (ancho < 0) {
-                        throw new CampoInvalidoException("Ancho de columna negativo: " + ancho);
-                    }
-                    anchos[c] = ancho;
-                }
-
-                Celda[][] celdas = new Celda[filas][columnas];
-                for (int f = 0; f < filas; f++) {
-                    for (int c = 0; c < columnas; c++) {
-                        int fr = dis.readUnsignedByte();
-                        int fg = dis.readUnsignedByte();
-                        int fb = dis.readUnsignedByte();
-                        byte alinea = dis.readByte();
-                        if (alinea < ConstantesEdt.ALINEACION_IZQUIERDA
-                                || alinea > ConstantesEdt.ALINEACION_JUSTIFICADO) {
-                            throw new CampoInvalidoException("Alineación de celda inválida: " + alinea);
-                        }
-                        String textoCelda = leerStringUtf8(dis, bais);
-                        int numRunsCelda = dis.readInt();
-                        validarCantidad(numRunsCelda, ConstantesEdt.MIN_BYTES_RUN, bais.available(),
-                                "runs de celda");
-                        List<Run> runsCelda = new ArrayList<>(numRunsCelda);
-                        for (int r = 0; r < numRunsCelda; r++) {
-                            runsCelda.add(leerRun(dis, bais, textoCelda.length()));
-                        }
-                        celdas[f][c] = new Celda(fr, fg, fb, alinea, textoCelda, runsCelda);
-                    }
-                }
-                tablas.add(new TablaEdt(posicion, filas, columnas, anchos, celdas));
-            }
-            doc.setTablas(tablas);
-        } catch (EOFException e) {
-            throw new ArchivoTruncadoException("Sección de tablas incompleta.", e);
-        } catch (IOException e) {
-            throw new EdtException("Error al leer la sección de tablas.", e);
+            throw new EdtExcepcion("Error al leer la sección de párrafos.", e);
         }
     }
 
@@ -657,7 +577,7 @@ public class edtReader {
     }
 
     static String leerStringUtf8(DataInputStream dis, ByteArrayInputStream bais)
-            throws EdtException, IOException {
+            throws EdtExcepcion, IOException {
         int longitudBytes = dis.readInt();
         if (longitudBytes < 0) {
             throw new CampoInvalidoException("Longitud de cadena negativa: " + longitudBytes);
@@ -675,8 +595,8 @@ public class edtReader {
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
-    static byte[] descomprimirBytes(byte[] comprimidos, int longitudOriginal) throws EdtException {
-        if (longitudOriginal < 0 || longitudOriginal > ConstantesEdt.MAX_LONGITUD_ORIGINAL) {
+    static byte[] descomprimirBytes(byte[] comprimidos, int longitudOriginal) throws EdtExcepcion {
+        if (longitudOriginal < 0 || longitudOriginal > constantesEdt.MAX_LONGITUD_ORIGINAL) {
             throw new CampoInvalidoException("Longitud original inválida para descompresión: " + longitudOriginal);
         }
 

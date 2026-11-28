@@ -3,7 +3,6 @@ package editor.io;
 public final class constantesEdt {
 
     private constantesEdt() {
-
     }
 
     public static final String EXTENSION = ".edt";
@@ -60,7 +59,6 @@ public final class constantesEdt {
 
     public static final char MARCADOR_TABLA = '\uFFFC';
 
-    // --- Límites de validación (Sección 4.6) ---
     public static final int MIN_SECCIONES = 1;
     public static final int MAX_SECCIONES = 16;
 
@@ -85,20 +83,13 @@ public final class constantesEdt {
 
     public static String nombreSeccion(byte tipo) {
         return switch (tipo) {
-            case SECCION_METADATOS ->
-                "Metadatos";
-            case SECCION_TEXTO ->
-                "Texto";
-            case SECCION_ESTILOS ->
-                "Estilos";
-            case SECCION_PARRAFOS ->
-                "Párrafos";
-            case SECCION_TABLAS ->
-                "Tablas";
-            case SECCION_IMAGENES ->
-                "Imágenes";
-            default ->
-                "Desconocida (" + (tipo & 0xFF) + ")";
+            case SECCION_METADATOS -> "Metadatos";
+            case SECCION_TEXTO -> "Texto";
+            case SECCION_ESTILOS -> "Estilos";
+            case SECCION_PARRAFOS -> "Párrafos";
+            case SECCION_TABLAS -> "Tablas";
+            case SECCION_IMAGENES -> "Imágenes";
+            default -> "Desconocida (" + (tipo & 0xFF) + ")";
         };
     }
 

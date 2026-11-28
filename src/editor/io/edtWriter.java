@@ -1,10 +1,8 @@
 package editor.io;
 
-import editor.model.Celda;
-import editor.model.DocumentoEdt;
-import editor.model.Parrafo;
-import editor.model.Run;
-import editor.model.TablaEdt;
+import model.DocumentoEdt;
+import model.Parrafo;
+import model.Run;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -21,7 +19,6 @@ import java.util.zip.Deflater;
 public class edtWriter {
 
     private static final class SeccionSerializada {
-
         final byte tipo;
         final byte[] datosAlmacenados;
         final int longitudOriginal;
@@ -33,11 +30,11 @@ public class edtWriter {
         }
     }
 
-    public void escribir(DocumentoEdt documento, File archivo) throws EdtException, IOException {
+    public void escribir(DocumentoEdt documento, File archivo) throws EdtExcepcion, IOException {
         escribir(documento, archivo, documento != null && documento.isComprimido());
     }
 
-    public void escribir(DocumentoEdt documento, File archivo, boolean comprimir) throws EdtException, IOException {
+    public void escribir(DocumentoEdt documento, File archivo, boolean comprimir) throws EdtExcepcion, IOException {
         if (archivo == null) {
             throw new CampoInvalidoException("El archivo de destino no puede ser nulo.");
         }
@@ -52,19 +49,19 @@ public class edtWriter {
         }
     }
 
-    public void escribir(DocumentoEdt documento, Path ruta, boolean comprimir) throws EdtException, IOException {
+    public void escribir(DocumentoEdt documento, Path ruta, boolean comprimir) throws EdtExcepcion, IOException {
         if (ruta == null) {
             throw new CampoInvalidoException("La ruta de destino no puede ser nula.");
         }
         escribir(documento, ruta.toFile(), comprimir);
     }
 
-    public byte[] escribirBytes(DocumentoEdt documento, boolean comprimir) throws EdtException {
+    public byte[] escribirBytes(DocumentoEdt documento, boolean comprimir) throws EdtExcepcion {
         return escribirBytesConFecha(documento, comprimir, System.currentTimeMillis());
     }
 
     public byte[] escribirBytesConFecha(DocumentoEdt documento, boolean comprimir, long fechaModificacion)
-            throws EdtException {
+            throws EdtExcepcion {
         if (documento == null) {
             throw new CampoInvalidoException("El documento no puede ser nulo.");
         }
@@ -83,13 +80,11 @@ public class edtWriter {
         documento.setComprimido(comprimir);
 
         try {
-
-            List<SeccionSerializada> secciones = new ArrayList<>(5);
-            secciones.add(empaquetarSeccion(ConstantesEdt.SECCION_METADATOS, serializarMetadatos(documento), comprimir));
-            secciones.add(empaquetarSeccion(ConstantesEdt.SECCION_TEXTO, serializarTexto(documento), comprimir));
-            secciones.add(empaquetarSeccion(ConstantesEdt.SECCION_ESTILOS, serializarEstilos(documento), comprimir));
-            secciones.add(empaquetarSeccion(ConstantesEdt.SECCION_PARRAFOS, serializarParrafos(documento), comprimir));
-            secciones.add(empaquetarSeccion(ConstantesEdt.SECCION_TABLAS, serializarTablas(documento), comprimir));
+            List<SeccionSerializada> secciones = new ArrayList<>(4);
+            secciones.add(empaquetarSeccion(constantesEdt.SECCION_METADATOS, serializarMetadatos(documento), comprimir));
+            secciones.add(empaquetarSeccion(constantesEdt.SECCION_TEXTO, serializarTexto(documento), comprimir));
+            secciones.add(empaquetarSeccion(constantesEdt.SECCION_ESTILOS, serializarEstilos(documento), comprimir));
+            secciones.add(empaquetarSeccion(constantesEdt.SECCION_PARRAFOS, serializarParrafos(documento), comprimir));
 
             byte[] bloqueCrc = construirIndiceYSecciones(secciones);
 
@@ -98,30 +93,29 @@ public class edtWriter {
             int valorCrc = (int) crc32.getValue();
 
             ByteArrayOutputStream salida = new ByteArrayOutputStream(
-                    ConstantesEdt.TAMANO_CABECERA + bloqueCrc.length + ConstantesEdt.TAMANO_PIE);
+                    constantesEdt.TAMANO_CABECERA + bloqueCrc.length + constantesEdt.TAMANO_PIE);
             DataOutputStream dos = new DataOutputStream(salida);
 
-            dos.write(ConstantesEdt.MAGIC);
-            dos.writeShort(ConstantesEdt.VERSION_ACTUAL);
-            dos.writeByte(comprimir ? ConstantesEdt.FLAG_COMPRIMIDO : 0);
+            dos.write(constantesEdt.MAGIC);
+            dos.writeShort(constantesEdt.VERSION_ACTUAL);
+            dos.writeByte(comprimir ? constantesEdt.FLAG_COMPRIMIDO : 0);
             dos.writeLong(fechaCreacion);
             dos.writeLong(fechaModificacion);
             dos.writeShort(secciones.size());
 
             dos.write(bloqueCrc);
-
             dos.writeInt(valorCrc);
             dos.flush();
             return salida.toByteArray();
         } catch (IOException e) {
-            throw new EdtException("Error interno al serializar el documento EDT.", e);
+            throw new EdtExcepcion("Error interno al serializar el documento EDT.", e);
         }
     }
 
-    private void validarExtension(String nombreArchivo) throws ExtensionInvalidaException {
+    private void validarExtension(String nombreArchivo) throws extensionValidaExcep {
         if (nombreArchivo == null
-                || !nombreArchivo.toLowerCase().endsWith(ConstantesEdt.EXTENSION)) {
-            throw new ExtensionInvalidaException(nombreArchivo);
+                || !nombreArchivo.toLowerCase().endsWith(constantesEdt.EXTENSION)) {
+            throw new extensionValidaExcep(nombreArchivo);
         }
     }
 
@@ -136,14 +130,6 @@ public class edtWriter {
         for (Parrafo parrafo : doc.getParrafos()) {
             validarParrafo(parrafo, longitudTexto);
         }
-
-        List<TablaEdt> tablas = doc.getTablas();
-        if (tablas.size() > Short.MAX_VALUE) {
-            throw new CampoInvalidoException("Demasiadas tablas: " + tablas.size());
-        }
-        for (TablaEdt tabla : tablas) {
-            validarTabla(tabla, longitudTexto);
-        }
     }
 
     private void validarRun(Run run, int longitudTexto) throws CampoInvalidoException {
@@ -156,11 +142,11 @@ public class edtWriter {
                     "Run fuera de los límites del texto (inicio=%d, longitud=%d, longitudTexto=%d).",
                     run.getInicio(), run.getLongitud(), longitudTexto));
         }
-        if (run.getTamano() < ConstantesEdt.MIN_TAMANO_FUENTE
-                || run.getTamano() > ConstantesEdt.MAX_TAMANO_FUENTE) {
+        if (run.getTamano() < constantesEdt.MIN_TAMANO_FUENTE
+                || run.getTamano() > constantesEdt.MAX_TAMANO_FUENTE) {
             throw new CampoInvalidoException("Tamaño de fuente fuera de rango (6..200): " + run.getTamano());
         }
-        if ((run.getBanderas() & ~ConstantesEdt.MASCARA_ESTILOS) != 0) {
+        if ((run.getBanderas() & ~constantesEdt.MASCARA_ESTILOS) != 0) {
             throw new CampoInvalidoException(String.format(
                     "Banderas de estilo con bits no definidos: 0x%02X", run.getBanderas() & 0xFF));
         }
@@ -173,64 +159,24 @@ public class edtWriter {
         if (parrafo.getInicio() < 0 || parrafo.getInicio() > longitudTexto) {
             throw new CampoInvalidoException("Inicio de párrafo fuera de rango: " + parrafo.getInicio());
         }
-        if (parrafo.getAlineacion() < ConstantesEdt.ALINEACION_IZQUIERDA
-                || parrafo.getAlineacion() > ConstantesEdt.ALINEACION_JUSTIFICADO) {
+        if (parrafo.getAlineacion() < constantesEdt.ALINEACION_IZQUIERDA
+                || parrafo.getAlineacion() > constantesEdt.ALINEACION_JUSTIFICADO) {
             throw new CampoInvalidoException("Alineación de párrafo inválida: " + parrafo.getAlineacion());
         }
         if (Float.isNaN(parrafo.getInterlineado()) || Float.isInfinite(parrafo.getInterlineado())
                 || parrafo.getInterlineado() <= 0f) {
             throw new CampoInvalidoException("Interlineado inválido: " + parrafo.getInterlineado());
         }
-        if (parrafo.getTipoLista() < ConstantesEdt.LISTA_NINGUNA
-                || parrafo.getTipoLista() > ConstantesEdt.LISTA_NUMERADA) {
+        if (parrafo.getTipoLista() < constantesEdt.LISTA_NINGUNA
+                || parrafo.getTipoLista() > constantesEdt.LISTA_NUMERADA) {
             throw new CampoInvalidoException("Tipo de lista inválido: " + parrafo.getTipoLista());
-        }
-    }
-
-    private void validarTabla(TablaEdt tabla, int longitudTexto) throws CampoInvalidoException {
-        if (tabla == null) {
-            throw new CampoInvalidoException("Una tabla no puede ser nula.");
-        }
-        if (tabla.getPosicion() < 0 || tabla.getPosicion() > longitudTexto) {
-            throw new CampoInvalidoException("Posición de tabla fuera de rango: " + tabla.getPosicion());
-        }
-        if (tabla.getFilas() < ConstantesEdt.MIN_FILAS || tabla.getFilas() > ConstantesEdt.MAX_FILAS) {
-            throw new CampoInvalidoException("Filas de tabla fuera de rango (1..50): " + tabla.getFilas());
-        }
-        if (tabla.getColumnas() < ConstantesEdt.MIN_COLUMNAS || tabla.getColumnas() > ConstantesEdt.MAX_COLUMNAS) {
-            throw new CampoInvalidoException("Columnas de tabla fuera de rango (1..20): " + tabla.getColumnas());
-        }
-        short[] anchos = tabla.getAnchosColumnas();
-        if (anchos == null || anchos.length != tabla.getColumnas()) {
-            throw new CampoInvalidoException("Cantidad de anchos de columna inconsistente con columnas.");
-        }
-        for (short ancho : anchos) {
-            if (ancho < 0) {
-                throw new CampoInvalidoException("Ancho de columna negativo: " + ancho);
-            }
-        }
-        for (int f = 0; f < tabla.getFilas(); f++) {
-            for (int c = 0; c < tabla.getColumnas(); c++) {
-                Celda celda = tabla.getCelda(f, c);
-                if (celda == null) {
-                    throw new CampoInvalidoException("Celda nula en (" + f + "," + c + ").");
-                }
-                if (celda.getAlineacion() < ConstantesEdt.ALINEACION_IZQUIERDA
-                        || celda.getAlineacion() > ConstantesEdt.ALINEACION_JUSTIFICADO) {
-                    throw new CampoInvalidoException("Alineación de celda inválida: " + celda.getAlineacion());
-                }
-                int lenCelda = celda.getTexto().length();
-                for (Run run : celda.getRuns()) {
-                    validarRun(run, lenCelda);
-                }
-            }
         }
     }
 
     private SeccionSerializada empaquetarSeccion(byte tipo, byte[] raw, boolean comprimir)
             throws CampoInvalidoException {
-        if (raw.length > ConstantesEdt.MAX_LONGITUD_ORIGINAL) {
-            throw new CampoInvalidoException("La sección " + ConstantesEdt.nombreSeccion(tipo)
+        if (raw.length > constantesEdt.MAX_LONGITUD_ORIGINAL) {
+            throw new CampoInvalidoException("La sección " + constantesEdt.nombreSeccion(tipo)
                     + " excede el límite máximo de 64 MB (" + raw.length + " B).");
         }
         byte[] almacenados = comprimir ? comprimirBytes(raw) : raw;
@@ -241,8 +187,8 @@ public class edtWriter {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         DataOutputStream dos = new DataOutputStream(baos);
 
-        long offsetActual = ConstantesEdt.TAMANO_CABECERA
-                + (long) secciones.size() * ConstantesEdt.TAMANO_ENTRADA_INDICE;
+        long offsetActual = constantesEdt.TAMANO_CABECERA
+                + (long) secciones.size() * constantesEdt.TAMANO_ENTRADA_INDICE;
 
         for (SeccionSerializada s : secciones) {
             dos.writeByte(s.tipo);
@@ -295,12 +241,13 @@ public class edtWriter {
         escribirStringUtf8(dos, run.getFuente());
         dos.writeShort(run.getTamano());
         dos.writeByte(run.getBanderas());
-        dos.writeByte(run.getColorR());
-        dos.writeByte(run.getColorG());
-        dos.writeByte(run.getColorB());
-        dos.writeByte(run.getResaltadoR());
-        dos.writeByte(run.getResaltadoG());
-        dos.writeByte(run.getResaltadoB());
+        dos.writeByte(run.getRojo());
+        dos.writeByte(run.getVerde());
+        dos.writeByte(run.getAzul());
+        int resaltado = run.getResaltado();
+        dos.writeByte((resaltado >> 16) & 0xFF);
+        dos.writeByte((resaltado >> 8) & 0xFF);
+        dos.writeByte(resaltado & 0xFF);
     }
 
     private byte[] serializarParrafos(DocumentoEdt doc) throws IOException {
@@ -313,38 +260,6 @@ public class edtWriter {
             dos.writeByte(p.getAlineacion());
             dos.writeFloat(p.getInterlineado());
             dos.writeByte(p.getTipoLista());
-        }
-        dos.flush();
-        return baos.toByteArray();
-    }
-
-    private byte[] serializarTablas(DocumentoEdt doc) throws IOException {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        DataOutputStream dos = new DataOutputStream(baos);
-        List<TablaEdt> tablas = doc.getTablas();
-        dos.writeShort(tablas.size());
-        for (TablaEdt tabla : tablas) {
-            dos.writeInt(tabla.getPosicion());
-            dos.writeShort(tabla.getFilas());
-            dos.writeShort(tabla.getColumnas());
-            for (short ancho : tabla.getAnchosColumnas()) {
-                dos.writeShort(ancho);
-            }
-            for (int f = 0; f < tabla.getFilas(); f++) {
-                for (int c = 0; c < tabla.getColumnas(); c++) {
-                    Celda celda = tabla.getCelda(f, c);
-                    dos.writeByte(celda.getFondoR());
-                    dos.writeByte(celda.getFondoG());
-                    dos.writeByte(celda.getFondoB());
-                    dos.writeByte(celda.getAlineacion());
-                    escribirStringUtf8(dos, celda.getTexto());
-                    List<Run> runs = celda.getRuns();
-                    dos.writeInt(runs.size());
-                    for (Run run : runs) {
-                        escribirRun(dos, run);
-                    }
-                }
-            }
         }
         dos.flush();
         return baos.toByteArray();
