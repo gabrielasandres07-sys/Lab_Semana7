@@ -340,7 +340,9 @@ public class BarraHerramientas extends JToolBar {
         b.setToolTipText(ayuda);
         b.setFocusable(false);
         b.setFont(b.getFont().deriveFont(Font.PLAIN, 14f));
-        b.setPreferredSize(new Dimension(34, 28));
+        Dimension d = new Dimension(34, 28);
+        b.setPreferredSize(d);
+        b.setMaximumSize(d);
         return b;
     }
 
