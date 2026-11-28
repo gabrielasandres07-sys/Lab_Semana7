@@ -41,6 +41,10 @@ public class Run {
         this(inicio, longitud, fuente, tamano, banderas, color, SIN_RESALTADO);
     }
 
+    public Run(int inicio, int longitud, String fuente, int tamano, int banderas, int r, int g, int b, int resR, int resG, int resB) {
+        this(inicio, longitud, fuente, tamano, banderas, ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF), ((resR & 0xFF) << 16) | ((resG & 0xFF) << 8) | (resB & 0xFF));
+    }
+
     public int getInicio()    { return inicio; }
     public int getLongitud()  { return longitud; }
     public int getFin()       { return inicio + longitud; }
@@ -61,6 +65,14 @@ public class Run {
     public int getRojo()  { return (color >> 16) & 0xFF; }
     public int getVerde() { return (color >> 8) & 0xFF; }
     public int getAzul()  { return color & 0xFF; }
+
+    public int getColorR() { return getRojo(); }
+    public int getColorG() { return getVerde(); }
+    public int getColorB() { return getAzul(); }
+
+    public int getResaltadoR() { return (resaltado >> 16) & 0xFF; }
+    public int getResaltadoG() { return (resaltado >> 8) & 0xFF; }
+    public int getResaltadoB() { return resaltado & 0xFF; }
 
    
     public boolean mismoFormato(Run o) {
