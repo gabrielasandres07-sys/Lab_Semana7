@@ -20,6 +20,7 @@ public class DocumentoEdt {
     private String texto = "";
     private List<Run> runs = new ArrayList<>();
     private List<Parrafo> parrafos = new ArrayList<>();
+    private List<TablaEdt> tablas = new ArrayList<>();
     private long fechaCreacion;       
     private long fechaModificacion;   
     private boolean comprimido;       
@@ -52,6 +53,13 @@ public class DocumentoEdt {
     public void agregarParrafo(Parrafo p) { parrafos.add(p); }
 
 
+    public List<TablaEdt> getTablas() { return tablas; }
+    public void setTablas(List<TablaEdt> tablas) {
+        this.tablas = tablas == null ? new ArrayList<>() : tablas;
+    }
+    public void agregarTabla(TablaEdt t) { tablas.add(t); }
+
+
     public long getFechaCreacion() { return fechaCreacion; }
     public void setFechaCreacion(long f) { this.fechaCreacion = f; }
 
@@ -67,7 +75,8 @@ public class DocumentoEdt {
         return fechaCreacion == o.fechaCreacion && comprimido == o.comprimido && autor.equals(o.autor) && titulo.equals(o.titulo)
                 && texto.equals(o.texto)
                 && runs.equals(o.runs)
-                && parrafos.equals(o.parrafos);
+                && parrafos.equals(o.parrafos)
+                && tablas.equals(o.tablas);
     }
 
     @Override
@@ -80,12 +89,12 @@ public class DocumentoEdt {
 
     @Override
     public int hashCode() {
-        return Objects.hash(autor, titulo, texto, runs, parrafos, fechaCreacion, comprimido);
+        return Objects.hash(autor, titulo, texto, runs, parrafos, tablas, fechaCreacion, comprimido);
     }
 
     @Override
     public String toString() {
         return "DocumentoEdt[titulo=" + titulo + ", autor=" + autor + ", " + texto.length() + " caracteres, " + runs.size() + " runs, "
-                + parrafos.size() + " párrafos, comprimido=" + comprimido + "]";
+                + parrafos.size() + " párrafos, " + tablas.size() + " tablas, comprimido=" + comprimido + "]";
     }
 }
